@@ -1,98 +1,165 @@
-<img src="https://avatars2.githubusercontent.com/u/2810941?v=3&s=96" alt="Google Cloud Platform logo" title="Google Cloud Platform" align="right" height="96" width="96"/>
+# Bookshelf Builder with Gemini, Java & BigQuery
 
-# Cloud Functions Hello World with Cloud Code
+<p align="center">
+  <img src="https://avatars2.githubusercontent.com/u/2810941?v=3&s=96" alt="Google Cloud Platform logo" title="Google Cloud Platform" height="96" width="96"/>
+</p>
 
-"Java: Hello World" is a simple HTTP-triggered Cloud Functions application that contains a sample Java-based script that outputs a sample "Hello World" string.
+Imagine having an AI-powered application that not only recommends the perfect read but also offers a concise summary based on your genre of choice, giving you a glimpse into the book's essence. This repository contains the lightweight backend component—a Java-based Google Cloud Function—to build this serverless system powered by **Gemini-Pro** and **BigQuery**.
 
-## Table of Contents
+---
 
-* [Directory contents](#directory-contents)
-* [Getting started with VS Code](#getting-started-with-vs-code)
-* [Sign up for user research](#sign-up-for-user-research)
+## 🏗️ Architecture & Workflows
 
-## Directory contents
-* `launch.json` - the required Cloud Code configurations
-* `HelloWorld.java` - the Java "Hello World" sample’s code
+To help viewers understand how the entire ecosystem connects, here are the architectural diagrams and workflow processes of the application.
 
-## Getting started with VS Code
+### 🌐 System Architecture
 
-### Before you begin
+```mermaid
+graph TD
+    User([🌐 End User]) -->|1. Selects Genre / Requests Summary| CloudRun[🚀 User Interface: Cloud Run App]
+    CloudRun -->|2. Queries| BQ[(📊 Book Database: BigQuery)]
+    BQ -->|3. Triggers| BQ_Remote[🔗 BigQuery Remote Function]
+    BQ_Remote -->|4. HTTP POST| CloudFunction[☕ AI Summarization Engine: Cloud Function]
+    CloudFunction -->|5. Generates Summary| Gemini[🤖 Vertex AI: Gemini-Pro]
+    Gemini -->|6. Return Text| CloudFunction
+    CloudFunction -->|7. Return JSON Response| BQ_Remote
+    BQ_Remote -->|8. SQL Result Set| BQ
+    BQ -->|9. Render Results| CloudRun
+    CloudRun -->|10. View Recommendations & Summaries| User
 
-1. If you're new to Google Cloud, [create an account](https://console.cloud.google.com/freetrial/signup/tos) to evaluate how our products perform in real-world scenarios. New customers also get $300 in free credits to run, test, and deploy workloads.
+    style User fill:#f9f,stroke:#333,stroke-width:2px
+    style CloudRun fill:#4285F4,stroke:#333,stroke-width:2px,color:#fff
+    style BQ fill:#FBBC05,stroke:#333,stroke-width:2px,color:#000
+    style BQ_Remote fill:#34A853,stroke:#333,stroke-width:2px,color:#fff
+    style CloudFunction fill:#EA4335,stroke:#333,stroke-width:2px,color:#fff
+    style Gemini fill:#8E24AA,stroke:#333,stroke-width:2px,color:#fff
+```
 
-1. If you're testing this out to learn about the feature, [create a new project](https://pantheon.corp.google.com/projectselector2/home/dashboard) so that you can delete the project and all associated resources when you're finished.
+### 🔄 End-to-End Sequence Diagram
 
-   You can also use this template as a starting point to create a new function in a new or existing project.
+```mermaid
+sequenceDiagram
+    autonumber
+    actor User as End User
+    participant UI as Cloud Run Frontend
+    participant BQ as BigQuery Database
+    participant CF as Cloud Function (Java)
+    participant AI as Vertex AI (Gemini-Pro)
 
-1. Make sure that billing is enabled for your Cloud project. Learn how to [check if billing is enabled on a project](https://cloud.google.com/billing/docs/how-to/verify-billing-enabled).
+    User->>UI: Select book genre & ask for summary
+    UI->>BQ: Run SQL query including the Remote Function call
+    Note over BQ,CF: BigQuery sends batched prompts as JSON: {"calls": [["prompt"]]}
+    BQ->>CF: HTTP POST Request
+    CF->>AI: Invoke VertexAI SDK (Gemini-Pro Model)
+    AI-->>CF: Generate intelligent summary text
+    CF-->>BQ: Return formatted JSON: {"replies": ["summary"]}
+    BQ-->>UI: Return SQL Query results containing the AI summaries
+    UI-->>User: Render recommendation list and smart summaries
+```
 
-1. [Enable the following APIs](https://pantheon.corp.google.com/projectselector2/apis/enableflow?apiid=cloudfunctions,cloudbuild.googleapis.com,artifactregistry.googleapis.com,run.googleapis.com,logging.googleapis.com,pubsub.googleapis.com&redirect=https:%2F%2Fcloud.google.com%2Ffunctions%2Fdocs%2Fcreate-deploy-nodejs):
+---
 
-    * Cloud Functions
-    * Cloud Build
-    * Artifact Registry
-    * Cloud Run
-    * Logging
-    * Pub/Sub
-    
-1. Install [Git](https://git-scm.com/book/en/v2/Getting-Started-Installing-Git). Git is required for copying samples to your machine.
+## 🎯 Project Overview
 
-1. Install the [Cloud Code plugin](https://cloud.google.com/code/docs/vscode/install#installing) if you haven't already.
+Our use case centers around these **4 key components**:
 
-1. Since Cloud Functions integration is currently a pre-release feature, you'll also need to [install the pre-release build](https://cloud.google.com/code/docs/vscode/insiders#get).
+1. **Book Database**: The vast BigQuery public dataset of Internet Archive books serves as our comprehensive book catalog.
+2. **AI Summarization Engine** *(this repository)*: Google Cloud Functions, built using Java and equipped with the Gemini-Pro language model (via the Vertex AI SDK), generates insightful, on-demand summaries tailored to user requests.
+3. **BigQuery Integration**: A remote function within BigQuery calls our Java Cloud Function to deliver on-demand book summaries and themes directly inside SQL query results.
+4. **User Interface**: A web application hosted on Cloud Run offers an interactive interface for users to view the results seamlessly.
 
-#### Create a function
+---
 
-To create a new function using this sample, follow these steps:
+## 📁 Repository Directory Contents
 
-1. Click ![Cloud Code icon](https://cloud.google.com/static/code/docs/vscode/images/cloudcode-icon.png) **Cloud Code** and then expand the **Cloud Functions** section.
+* `src/main/java/cloudcode/bookshelf/Bookshelf.java` - The Java source code of the Cloud Function, handling BigQuery's JSON payload, calling the Gemini-Pro model, and returning the structured response.
+* `pom.xml` - Maven project descriptor, containing dependencies for the Cloud Functions Framework and the Vertex AI SDK.
+* `.gitignore` - Standard configuration ignoring compiler build artifacts (`target/`) and environment-specific settings (`.vscode/`).
 
-1. Click **+ Create function** and select the **Java: Hello World** template.
+---
 
-1. Navigate to the pathway that you'd like to create your new function in, enter a name for the function, and select **Create New Application**.
+## 🚀 Getting Started
 
-1. If the folder of your application doesn't appear automatically in the **Explorer**, click ![VS Code Refresh icon](https://cloud.google.com/static/code/docs/vscode/images/refresh-icon.png) **Refresh**.
+### Prerequisites
 
-#### Deploy a function
+* A Google Cloud Project with Billing enabled.
+* Google Cloud SDK or Cloud Shell.
+* Enabled APIs:
+  ```bash
+  gcloud services enable cloudfunctions.googleapis.com \
+                         cloudbuild.googleapis.com \
+                         artifactregistry.googleapis.com \
+                         run.googleapis.com \
+                         logging.googleapis.com \
+                         aiplatform.googleapis.com
+  ```
 
-To deploy a function, follow these steps:
+### ☕ Local Development & Testing
 
-1. Right-click a function and select **Deploy function**.
+This project is built using Maven. To run and package it locally:
 
-1. In the Quickpick menu, select a GCP project to deploy your function to.
+1. **Build the Application**:
+   ```bash
+   mvn clean package
+   ```
 
-1. Select a region that the function will be deployed to.
+2. **Run the Cloud Functions Framework locally**:
+   ```bash
+   mvn function:run
+   ```
 
-1. Select a runtime.
+3. **Test the Endpoint**:
+   ```bash
+   curl -X POST http://localhost:8080/ \
+     -H "Content-Type: application/json" \
+     -d '{"calls": [["Summarize the book Treasure Island by Robert Louis Stevenson in 2 sentences."]]}'
+   ```
 
-The function's deployment may take a few minutes.
+### 📦 Deploying to Cloud Functions
 
-If the deployment fails, refer to the **Output** tab for the error message. Clicking the link takes you to the build logs in Google Cloud console and provides more detail about the error.
+To deploy this Java Cloud Function directly to GCP:
 
-#### Clean up
+```bash
+gcloud functions deploy bookshelf-summarizer \
+    --gen2 \
+    --runtime=java17 \
+    --region=us-central1 \
+    --entry-point=cloudcode.bookshelf.Bookshelf \
+    --trigger-http \
+    --allow-unauthenticated
+```
 
-To delete only the function you created for this quickstart:
+---
 
-1. In the Cloud Functions explorer, right-click the function name and then select **Open in Cloud Console**.
+## 🔗 BigQuery Remote Function Setup
 
-1. Click **Delete** and then click **Delete**.
+Once the Cloud Function is deployed, you can integrate it into BigQuery:
 
-To delete your project and the project's associated resources:
+1. **Create a Cloud Resource Connection**:
+   In the BigQuery console, add an external connection of type "Vertex AI, remote functions, and BigQuery Omni" and name it (e.g., `cf-connection`).
 
-1. Go to the [Projects page](https://pantheon.corp.google.com/cloud-resource-manager) in the Google Cloud console.
+2. **Grant Permissions**:
+   Ensure the connection's service account has the **Cloud Functions Invoker** role:
+   ```bash
+   gcloud functions add-iam-policy-binding bookshelf-summarizer \
+       --region=us-central1 \
+       --member="serviceAccount:YOUR_CONNECTION_SERVICE_ACCOUNT" \
+       --role="roles/cloudfunctions.invoker"
+   ```
 
-1. Select the project that you created for this quickstart and then click **Delete**.
+3. **Declare the Remote Function in BigQuery SQL**:
+   ```sql
+   CREATE OR REPLACE FUNCTION `your_project.your_dataset.summarize_book`(prompt STRING) 
+   RETURNS STRING
+   REMOTE WITH CONNECTION `your_project.us-central1.cf-connection`
+   OPTIONS (
+     endpoint = 'https://us-central1-your_project.cloudfunctions.net/bookshelf-summarizer'
+   );
+   ```
 
-1. Type the project ID to confirm and then click **Shut down**.
-
-   This shuts down the project and schedules it for deletion.
-
-### Sign up for user research
-
-We want to hear your feedback!
-
-The Cloud Code team is inviting our user community to sign-up to participate in Google User Experience Research. 
-
-If you’re invited to join a study, you may try out a new product or tell us what you think about the products you use every day. At this time, Google is only sending invitations for upcoming remote studies. Once a study is complete, you’ll receive a token of thanks for your participation such as a gift card or some Google swag. 
-
-[Sign up using this link](https://google.qualtrics.com/jfe/form/SV_4Me7SiMewdvVYhL?reserved=1&utm_source=In-product&Q_Language=en&utm_medium=own_prd&utm_campaign=Q1&productTag=clou&campaignDate=January2021&referral_code=UXbT481079) and answer a few questions about yourself, as this will help our research team match you to studies that are a great fit.
+4. **Query the Dataset with AI Summaries**:
+   ```sql
+   SELECT title, author, summarize_book(CONCAT("Summarize the book ", title, " by ", author, " in 1 sentence.")) as summary
+   FROM `bigquery-public-data.internet_archive_books.books`
+   LIMIT 5;
+   ```
